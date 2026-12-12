@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>飲み会精算</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#f3f1ec;color:#2b2b2b;font-size:14px}
+#app{height:100dvh;display:flex;flex-direction:column;padding:10px;gap:10px;max-width:1200px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:18px;white-space:nowrap}
+.sum{margin-left:auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px}
+.sum b{font-size:18px;color:#c2410c}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.3fr 1.2fr;gap:10px}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:1fr 1.2fr 1.2fr}#app{padding:6px;gap:6px}}
+section{background:#fff;border-radius:10px;padding:10px;display:flex;flex-direction:column;min-height:0;box-shadow:0 1px 3px #0001}
+h2{font-size:13px;color:#666;margin-bottom:6px;display:flex;justify-content:space-between}
+.list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.row{display:flex;gap:4px;align-items:center}
+input,select,button{font:inherit;padding:6px 8px;border:1px solid #d5d2ca;border-radius:6px;background:#fff;min-width:0}
+input{flex:1}
+input.amt{max-width:100px;text-align:right}
+button{cursor:pointer;background:#c2410c;color:#fff;border:0;white-space:nowrap}
+button.x{background:none;color:#999;padding:4px 8px}
+button.ghost{background:#eee;color:#444}
+.item{display:flex;align-items:center;gap:4px;padding:4px 6px;background:#faf9f6;border-radius:6px}
+.item .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .m{color:#888;font-size:12px}
+.tr{padding:7px 8px;background:#fff7ed;border-left:4px solid #c2410c;border-radius:6px;display:flex;gap:6px;align-items:center}
+.tr b{margin-left:auto;font-size:16px}
+.bal{display:flex;justify-content:space-between;font-size:12px;padding:2px 6px;color:#555}
+.pos{color:#15803d}.neg{color:#b91c1c}
+.empty{color:#aaa;text-align:center;margin:auto;font-size:13px}
+hr{border:0;border-top:1px dashed #ddd;margin:4px 0}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>🍻 飲み会精算</h1>
+  <div class="sum">
+    <span>合計 <b id="total">¥0</b></span>
+    <label>端数 <select id="unit"><option value="1">1円</option><option value="10">10円</option><option value="100">100円</option><option value="500">500円</option></select></label>
+    <button class="ghost" id="reset">リセット</button>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>① メンバー <span id="cnt"></span></h2>
+    <div class="row"><input id="mname" placeholder="名前" maxlength="12"><select id="mw" title="負担の重み">
+      <option value="1">通常</option><option value="1.5">多め</option><option value="0.5">少なめ</option><option value="0">不参加(払うだけ)</option></select><button id="madd">追加</button></div>
+    <div class="list" id="members"></div>
+  </section>
+  <section>
+    <h2>② 支払い <span id="pcnt"></span></h2>
+    <div class="row"><select id="ppayer"></select><input id="pamt" class="amt" type="number" inputmode="numeric" placeholder="金額"><input id="pmemo" placeholder="メモ(1次会等)" maxlength="12"><button id="padd">追加</button></div>
+    <div class="list" id="pays"></div>
+  </section>
+  <section>
+    <h2>③ 精算結果 <span id="avg"></span></h2>
+    <div class="list" id="result"></div>
+  </section>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='seisan-v1';
+let S=JSON.parse(localStorage.getItem(KEY)||'null')||{members:[],pays:[],unit:1,seq:1};
+const yen=n=>'¥'+Math.round(n).toLocaleString();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const wlabel={'1':'','1.5':'多め','0.5':'少なめ','0':'払うだけ'};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+
+function calc(){
+  const total=S.pays.reduce((a,p)=>a+p.amt,0);
+  const sw=S.members.reduce((a,m)=>a+m.w,0);
+  const unit=S.unit;
+  const rows=S.members.map(m=>{
+    const paid=S.pays.filter(p=>p.who===m.id).reduce((a,p)=>a+p.amt,0);
+    const share=sw>0?Math.ceil(total*m.w/sw/unit-1e-9)*unit:0;
+    return {m,paid,share,bal:paid-share};
+  });
+  const debt=rows.filter(r=>r.bal<0).map(r=>({n:r.m.name,v:-r.bal})).sort((a,b)=>b.v-a.v);
+  const cred=rows.filter(r=>r.bal>0).map(r=>({n:r.m.name,v:r.bal})).sort((a,b)=>b.v-a.v);
+  const tr=[];let i=0,j=0;
+  while(i<debt.length&&j<cred.length){
+    const x=Math.min(debt[i].v,cred[j].v);
+    if(x>0)tr.push({from:debt[i].n,to:cred[j].n,v:x});
+    debt[i].v-=x;cred[j].v-=x;
+    if(debt[i].v<=0)i++;
+    if(cred[j].v<=0)j++;
+  }
+  return {total,sw,rows,tr};
+}
+
+function render(){
+  $('unit').value=S.unit;
+  // members
+  $('cnt').textContent=S.members.length+'人';
+  $('members').innerHTML=S.members.length?S.members.map(m=>`<div class="item"><span class="n">${esc(m.name)}</span><span class="m">${wlabel[m.w]??'×'+m.w}</span><button class="x" data-dm="${m.id}">✕</button></div>`).join(''):'<div class="empty">メンバーを追加</div>';
+  // payer select
+  const cur=$('ppayer').value;
+  $('ppayer').innerHTML=S.members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')||'<option value="">-</option>';
+  if(cur)$('ppayer').value=cur;
+  // pays
+  const nm=id=>(S.members.find(m=>m.id===id)||{name:'?'}).name;
+  $('pcnt').textContent=S.pays.length+'件';
+  $('pays').innerHTML=S.pays.length?S.pays.map(p=>`<div class="item"><span class="n">${esc(nm(p.who))} <span class="m">${esc(p.memo)}</span></span><b>${yen(p.amt)}</b><button class="x" data-dp="${p.id}">✕</button></div>`).join(''):'<div class="empty">立て替えた支払いを追加</div>';
+  // result
+  const c=calc();
+  $('total').textContent=yen(c.total);
+  const n=S.members.filter(m=>m.w>0).length;
+  $('avg').textContent=n&&c.total?`平均 ${yen(c.total/n)}/人`:'';
+  let h='';
+  if(!c.total||!c.sw){h='<div class="empty">メンバーと支払いを入力すると<br>精算が表示されます</div>';}
+  else{
+    h+=c.tr.length?c.tr.map(t=>`<div class="tr"><span>${esc(t.from)}</span>→<span>${esc(t.to)}</span><b>${yen(t.v)}</b></div>`).join(''):'<div class="empty">精算なし 🎉</div>';
+    h+='<hr>'+c.rows.map(r=>`<div class="bal"><span>${esc(r.m.name)} 負担${yen(r.share)} / 支払${yen(r.paid)}</span><span class="${r.bal>=0?'pos':'neg'}">${r.bal>=0?'+':'−'}${yen(Math.abs(r.bal))}</span></div>`).join('');
+  }
+  $('result').innerHTML=h;
+  save();
+}
+
+function addMember(){
+  const name=$('mname').value.trim();if(!name)return;
+  S.members.push({id:S.seq++,name,w:+$('mw').value});
+  $('mname').value='';$('mw').value='1';render();$('mname').focus();
+}
+function addPay(){
+  const who=+$('ppayer').value,amt=Math.round(+$('pamt').value);
+  if(!who||!(amt>0))return;
+  S.pays.push({id:S.seq++,who,amt,memo:$('pmemo').value.trim()});
+  $('pamt').value='';$('pmemo').value='';render();$('pamt').focus();
+}
+$('madd').onclick=addMember;
+$('padd').onclick=addPay;
+$('mname').onkeydown=e=>{if(e.key==='Enter')addMember()};
+['pamt','pmemo'].forEach(i=>$(i).onkeydown=e=>{if(e.key==='Enter')addPay()});
+$('unit').onchange=e=>{S.unit=+e.target.value;render()};
+$('members').onclick=e=>{const id=+e.target.dataset.dm;if(!id)return;
+  S.members=S.members.filter(m=>m.id!==id);S.pays=S.pays.filter(p=>p.who!==id);render()};
+$('pays').onclick=e=>{const id=+e.target.dataset.dp;if(!id)return;
+  S.pays=S.pays.filter(p=>p.id!==id);render()};
+$('reset').onclick=()=>{if(confirm('すべて消去しますか？')){S={members:[],pays:[],unit:S.unit,seq:1};render()}};
+render();
+</script>
+</body>
+</html>
