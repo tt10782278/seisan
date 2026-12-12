@@ -189,7 +189,7 @@ $('unit').onchange=e=>{S.unit=+e.target.value;render()};
 $('copy').onclick=async()=>{
   const c=calc();
   if(!c.total)return toast('コピーする結果がありません');
-  const t=['【精算結果】合計 '+yen(c.total),...(c.tr.length?c.tr.map(x=>`${x.from} → ${x.to}　${yen(x.v)}`):['精算なし'])].join('\n');
+  const t=['🍻 精算のお知らせ','合計 '+yen(c.total),'','【お支払い】',...(c.tr.length?c.tr.map(x=>`${x.from} → ${x.to}　${yen(x.v)}`):['精算なし 🎉']),'','【内訳】',...S.exps.map(e=>`・${e.memo||'支出'} ${yen(e.amt)}（${nm(e.payer)}が支払）`),'','お手数ですが送金お願いします🙏'].join('\n');
   try{await navigator.clipboard.writeText(t);toast('コピーしました')}
   catch(e){try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?'コピーしました':'コピーできませんでした')}catch(_){toast('コピーできませんでした')}}
 };
