@@ -48,8 +48,11 @@ input.amt{flex:0 0 32%}
 .muted{color:#9ca3af}
 .sum{margin-left:auto;font-weight:700;color:#1f2937}
 select{font:inherit;font-size:12px;border:1px solid #d6dae2;border-radius:8px;padding:2px 4px;background:#fff}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:#1f2937;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
+#pop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);z-index:10;background:#fff;border-radius:18px;padding:20px 28px;text-align:center;box-shadow:0 8px 30px #0003;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:80%}
+#pop.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#pop .ok{font-size:34px;color:#4b9f7e}#pop b{display:block;margin:4px 0 2px}#pop small{color:#6b7280}
 </style>
 </head>
 <body>
@@ -94,6 +97,7 @@ select{font:inherit;font-size:12px;border:1px solid #d6dae2;border-radius:8px;pa
 </div>
 </div>
 <div id="toast"></div>
+<div id="pop"></div>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='oaiso-v1';
@@ -104,6 +108,7 @@ const yen=n=>'¥'+Math.round(n).toLocaleString();
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const nm=id=>(S.members.find(m=>m.id===id)||{name:'?'}).name;
+function pop(memo,amt,who){const e=$('pop');e.innerHTML=`<div class="ok">✓</div><b>追加しました</b><small>${esc(memo||'支出')} ${yen(amt)}（${esc(nm(who))}が支払）</small>`;e.classList.add('on');clearTimeout(pop.t);pop.t=setTimeout(()=>e.classList.remove('on'),1600)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)}
 
 function calc(){
@@ -171,9 +176,10 @@ function addExp(){
   if(!payer)return toast('先にメンバーを追加してください');
   if(!(amt>0))return toast('金額を入力してください');
   if(!targets.size)return toast('対象の人を選んでください');
-  S.exps.push({id:S.seq++,memo:$('memo').value.trim(),amt,payer,targets:[...targets]});
+  const memo=$('memo').value.trim();
+  S.exps.push({id:S.seq++,memo,amt,payer,targets:[...targets]});
   $('memo').value='';$('amt').value='';targets=new Set(S.members.map(m=>m.id));
-  render();toast('追加しました');
+  render();pop(memo,amt,payer);
 }
 $('add').onclick=addExp;
 ['memo','amt'].forEach(i=>$(i).onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)addExp()});
