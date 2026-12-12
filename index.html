@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>飲み会精算</title>
+<meta name="claude:search" content="飲み会の支払いをまとめて割り勘精算するシングルページの計算ツール。メンバーと立て替えた支払いを入力すると、誰が誰にいくら払うかを最小限の送金で表示する。スクロールなしの1画面レイアウト。別名: 割り勘計算、幹事精算アプリ。">
 <style>
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden}
@@ -67,11 +68,12 @@ hr{border:0;border-top:1px dashed #ddd;margin:4px 0}
 <script>
 const $=id=>document.getElementById(id);
 const KEY='seisan-v1';
-let S=JSON.parse(localStorage.getItem(KEY)||'null')||{members:[],pays:[],unit:1,seq:1};
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+S=S||{members:[],pays:[],unit:1,seq:1};
 const yen=n=>'¥'+Math.round(n).toLocaleString();
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const wlabel={'1':'','1.5':'多め','0.5':'少なめ','0':'払うだけ'};
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 function calc(){
   const total=S.pays.reduce((a,p)=>a+p.amt,0);
@@ -143,7 +145,7 @@ $('members').onclick=e=>{const id=+e.target.dataset.dm;if(!id)return;
   S.members=S.members.filter(m=>m.id!==id);S.pays=S.pays.filter(p=>p.who!==id);render()};
 $('pays').onclick=e=>{const id=+e.target.dataset.dp;if(!id)return;
   S.pays=S.pays.filter(p=>p.id!==id);render()};
-$('reset').onclick=()=>{if(confirm('すべて消去しますか？')){S={members:[],pays:[],unit:S.unit,seq:1};render()}};
+let rt;$('reset').onclick=()=>{const b=$('reset');if(b.dataset.c){clearTimeout(rt);delete b.dataset.c;b.textContent='リセット';S={members:[],pays:[],unit:S.unit,seq:1};render()}else{b.dataset.c=1;b.textContent='本当に消す？';rt=setTimeout(()=>{delete b.dataset.c;b.textContent='リセット'},3000)}};
 render();
 </script>
 </body>
