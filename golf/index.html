@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>打ちっぱなし3D</title>
+<meta name="claude:search" content="ゴルフ練習場(打ちっぱなし)の3Dシミュレーションゲーム。黒いキャップと黒いニットのゴルファーを操作し、3回のタップでパワーとインパクトを決めて打つ。7本のクラブ、弾道計算、フリー練習と10球のターゲットチャレンジ、スローリプレイつき。夕方の緑のネットの練習場を後方から眺める画面。Golf driving range simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--panel:#1b1f20;--raise:#2b3132;--ink:#f6f7f2;--soft:#b9c2bd;--turf:#5fbf4a;--red:#ff4b33;--num:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#a9c4ea;color:var(--ink);font:500 15px/1.45 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:var(--raise);border:0;border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button:hover{background:#3a4243}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#15191a;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+main{position:relative;flex:1;min-height:0}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#14202b;font-weight:700;padding:16px}
+header{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;pointer-events:none}
+header>*{pointer-events:auto}
+h1{font-size:19px;line-height:1.1;font-weight:900;margin:0 6px 0 0;text-shadow:0 1px 8px #000a}
+.seg{display:flex;background:var(--raise);border-radius:8px}
+.sp{flex:1}
+#shot{position:absolute;left:16px;top:72px;width:216px;background:var(--panel);border-radius:10px;padding:12px 14px;pointer-events:none}
+#shot b{font:700 58px/.9 var(--num);display:inline-block}
+#shot strong{display:block;font-weight:900;font-size:17px;margin-bottom:6px}
+dl{display:grid;grid-template-columns:1fr auto;gap:1px 8px;margin:8px 0 0;font-size:13px;color:var(--soft)}
+dd{margin:0;color:var(--ink);font:600 16px/1.3 var(--num);text-align:right}
+#goal{position:absolute;right:16px;top:72px;background:var(--panel);border-radius:10px;padding:10px 14px;text-align:right;font-size:14px}
+#goal b{font:700 34px/1 var(--num);display:block}
+#log,#end{position:absolute;right:16px;top:72px;width:min(300px,calc(100% - 32px));max-height:calc(100% - 84px);overflow:auto;background:var(--panel);border-radius:10px;padding:14px;z-index:2}
+#end{left:50%;right:auto;transform:translateX(-50%);text-align:center}
+#end b{font:700 76px/1 var(--num);display:block}
+#log h2,#end h2{font-size:17px;margin:0 0 8px}
+#map{width:100%;height:200px;display:block;border-radius:6px;background:#2f6d43}
+#log p{margin:8px 0;font-size:14px;color:var(--soft)}
+footer{background:var(--panel);padding:10px 16px 14px;display:grid;gap:10px}
+.row{display:flex;gap:8px;align-items:center;width:100%;max-width:1100px;margin:auto}
+#clubs{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none;padding:3px}
+#clubs button{flex:1 0 auto;font:600 19px/1 var(--num);padding:0 13px}
+#aim{display:flex;align-items:center;gap:4px}
+#aim span{font:600 17px/1 var(--num);width:58px;text-align:center}
+#meter{flex:1;position:relative;height:58px}
+#bar{position:absolute;left:0;right:0;top:4px;height:28px;border-radius:5px;background:linear-gradient(90deg,#3a4243 0 12%,#416b3d 12%,#5fbf4a 88%,#ff4b33 88%);overflow:hidden}
+#zone{position:absolute;top:0;bottom:0;background:#f6f7f244}
+#sweet{position:absolute;top:0;bottom:0;background:#fff;width:4px;margin-left:-2px;left:12%}
+#setp{position:absolute;top:0;bottom:0;width:3px;background:#15191a}
+#cur{position:absolute;top:0;width:6px;height:36px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #15191a}
+#hint{position:absolute;top:0;width:0;height:36px;border-left:3px dashed #fff}
+#ticks span{position:absolute;top:39px;transform:translateX(-50%);font:600 15px/1.2 var(--num);color:var(--soft);white-space:nowrap}
+#swing{background:var(--red);color:#1a0703;font-weight:900;font-size:18px;min-height:58px;width:150px;padding:0 6px}
+#swing:hover{background:#ff6a54}
+#toast{position:absolute;left:16px;top:72px;background:var(--panel);padding:8px 14px;border-radius:8px;font-size:15px;max-width:min(300px,54%);pointer-events:none}
+@media(max-width:860px){.tools{flex-wrap:wrap}#clubs{flex-basis:100%;order:-1}#aim{flex:1}}
+@media(max-width:640px){
+ #toast{left:12px;top:142px;max-width:calc(56% - 24px)}#goal{max-width:42%}#end{top:142px}
+ header{padding:10px 12px;gap:6px}h1{width:100%}button{padding:0 11px}
+ #shot{left:12px;top:142px;width:158px;padding:10px 12px}#shot b{font-size:44px}#shot strong{font-size:15px}
+ #goal,#log{right:12px;top:142px}#log{max-height:calc(100% - 152px)}
+ footer{padding:8px 12px 12px}#swing{width:112px;font-size:16px}
+ #clubs button{padding:0 11px}
+}
+@media(max-height:560px){#shot dl{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="view" aria-label="ゴルフ練習場の3D画面。タップまたはスペースキーでスイング"></canvas>
+  <div id="load">練習場を準備しています…</div>
+  <header>
+    <h1>打ちっぱなし3D</h1>
+    <div class="seg" role="group" aria-label="モード"><button id="mFree" aria-pressed="true">フリー練習</button><button id="mGame" aria-pressed="false">10球チャレンジ</button></div>
+    <span class="sp"></span>
+    <button id="bCam">視点: 追尾</button><button id="bLog" aria-pressed="false">記録</button><button id="bSnd" aria-pressed="true">音</button>
+  </header>
+  <section id="shot" aria-live="polite" hidden></section>
+  <section id="goal" hidden></section>
+  <section id="log" hidden><h2>打球の記録</h2><canvas id="map"></canvas><p id="logt"></p><button id="bClr">記録を消す</button></section>
+  <section id="end" hidden></section>
+  <div id="toast"></div>
+</main>
+<footer>
+  <div class="row tools">
+    <div id="clubs" role="group" aria-label="クラブ"></div>
+    <div id="aim"><button id="aL" aria-label="左を向く">◀</button><span id="aT">正面</span><button id="aR" aria-label="右を向く">▶</button></div>
+    <button id="bAst" aria-pressed="false">アシスト</button><button id="bRep" disabled>スロー再生</button>
+  </div>
+  <div class="row">
+    <div id="meter"><div id="bar"><div id="zone"></div><div id="sweet"></div><div id="setp" hidden></div></div><div id="hint" hidden></div><div id="cur"></div><div id="ticks"></div></div>
+    <button id="swing">スイング</button>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" onerror="document.getElementById('load').textContent='3D表示の部品を読み込めませんでした。通信環境を確認して再読み込みしてください。'"></script>
+<script src="physics.js"></script>
+<script src="range.js"></script>
+<script src="golfer.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
